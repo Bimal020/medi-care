@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  password      String
+  phone         String?
+  role          String    @default("PATIENT")
+  doctorProfile Doctor? @relation("UserToDoctor")
+  appointments  Appointment[]
+  notifications Notification[]
+  reports       Report[] @relation("PatientReports")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Doctor {
+  id              String           @id @default(cuid())
+  userId          String           @unique
+  user            User             @relation("UserToDoctor", fields: [userId], references: [id], onDelete: Cascade)
+  bio             String?
+  experience      Int?
+  hospital        String?
+  consultationFee Float?
+  avatarUrl       String?
+  specializations Specialization[]
+  availability    Availability[]
+  appointments    Appointment[]
+  doctorReports   Report[] @relation("DoctorReports")
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  type      String   // e.g., "APPOINTMENT_REQUEST", "APPOINTMENT_APPROVED"
+  createdAt DateTime @default(now())
+}
+
+model Conversation {
+  id        String    @id @default(cuid())
+  user1Id   String
+  user2Id   String
+  messages  Message[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([user1Id, user2Id])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  text           String
+  isRead         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+}
+
+model Specialization {
+  id      String   @id @default(cuid())
+  name    String   @unique
+  doctors Doctor[]
+}
+
+model Availability {
+  id          String   @id @default(cuid())
+  doctorId    String
+  doctor      Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  dayOfWeek   String   // e.g., "MONDAY"
+  startTime   String   // e.g., "09:00"
+  endTime     String   // e.g., "17:00"
+  isAvailable Boolean  @default(true)
+}
+
+model Appointment {
+  id              String            @id @default(cuid())
+  userId          String
+  user            User              @relation(fields: [userId], references: [id])
+  doctorId        String
+  doctor          Doctor            @relation(fields: [doctorId], references: [id])
+  appointmentDate DateTime
+  appointmentTime String?
+  status          String            @default("PENDING")
+  reason          String?
+  reports         Report[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+}
+
+model Report {
+  id            String      @id @default(cuid())
+  title         String
+  category      String      // e.g., "Blood Test", "Prescription", "X-Ray"
+  description   String?
+  fileUrl       String?     // URL to the uploaded document
+  patientId     String
+  patient       User        @relation("PatientReports", fields: [patientId], references: [id])
+  doctorId      String
+  doctor        Doctor      @relation("DoctorReports", fields: [doctorId], references: [id])
+  appointmentId String?
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id])
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+// Enums removed for SQLite compatibility
+// Role: PATIENT, DOCTOR, ADMIN
+// AppointmentStatus: PENDING, APPROVED, COMPLETED, CANCELLED
